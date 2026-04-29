@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Dashboard | MyDrive</title>
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <header class="topbar">
+    <a class="app-name" href="{{ url_for('dashboard') }}">MyDrive</a>
+    <div class="user-nav">
+      <span>{{ username }}</span>
+      <a class="logout-link" href="{{ url_for('logout') }}">Logout</a>
+    </div>
+  </header>
+
+  <main class="dashboard">
+    <section class="dashboard-header">
+      <div>
+        <p class="eyebrow">Shared files</p>
+        <h1>Your private drive</h1>
+      </div>
+      <div class="header-actions">
+        <form id="folderForm" class="folder-form">
+          <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
+          <input name="parent_id" type="hidden" value="{{ current_folder_id or '' }}">
+          <input id="folderNameInput" name="name" type="text" placeholder="New folder name" maxlength="150">
+          <button class="secondary-button" type="submit">New folder</button>
+        </form>
+        <form id="uploadForm" class="upload-form" enctype="multipart/form-data">
+          <input name="csrf_token" type="hidden" value="{{ csrf_token() }}">
+          <input name="parent_id" type="hidden" value="{{ current_folder_id or '' }}">
+          <input id="fileInput" name="file" type="file">
+          <button id="chooseFileButton" class="upload-button" type="button">
+            <span id="uploadSpinner" class="spinner" hidden></span>
+            <span id="uploadButtonText">Upload file</span>
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <nav class="breadcrumbs" aria-label="Folder breadcrumb">
+      {% for crumb in breadcrumbs %}
+        {% if not loop.last %}
+          <a href="{{ url_for('dashboard', folder=crumb.id) if crumb.id else url_for('dashboard') }}">{{ crumb.name }}</a>
+          <span>/</span>
+        {% else %}
+          <strong>{{ crumb.name }}</strong>
+        {% endif %}
+      {% endfor %}
+    </nav>
+
+    <section class="toolbar">
+      <input id="searchInput" type="search" placeholder="Search current folder" autocomplete="off">
+      <span id="fileCount">{{ items|length }} item{% if items|length != 1 %}s{% endif %}</span>
+    </section>
+
+    <section id="statusMessage" class="status-message" hidden></section>
+
+    <section
+      id="fileGrid"
+      class="file-grid"
+      data-current-user="{{ username }}"
+      data-current-folder="{{ current_folder_id or '' }}"
+    >
+      {% for item in items %}
+      <article
+        class="file-card"
+        data-item-id="{{ item.id }}"
+        data-item-type="{{ item.type }}"
+        data-name="{{ (item.name if item.type == 'folder' else item.filename)|lower }}"
+      >
+        <div class="file-icon {% if item.type == 'folder' %}folder-icon{% endif %}">
+          {{ 'DIR' if item.type == 'folder' else (item.filename.rsplit('.', 1)[-1][:4].upper() if '.' in item.filename else 'FILE') }}
+        </div>
+        <div class="file-details">
+          {% if item.type == 'folder' %}
+          <h2><a href="{{ url_for('dashboard', folder=item.id) }}">{{ item.name }}</a></h2>
+          <p>Folder by {{ item.owner }}</p>
+          <p>{{ item.created_at }} &middot; Folder</p>
+          {% else %}
+          <h2>{{ item.filename }}</h2>
+          <p>Uploaded by {{ item.uploader }}</p>
+          <p>{{ item.uploaded_at }} &middot; {{ item.size }}{% if item.available is sameas false %} &middot; File unavailable{% endif %}</p>
+          {% endif %}
+        </div>
+        <div class="file-actions">
+          {% if item.type == 'file' %}
+          <a class="download-button" href="{{ url_for('download', file_id=item.id) }}">Download</a>
+          {% endif %}
+          {% if (item.owner if item.type == 'folder' else item.uploader) == username %}
+          <button class="secondary-button rename-button" data-rename-url="{{ url_for('rename', item_id=item.id) }}" type="button">Rename</button>
+          <button class="secondary-button move-button" data-move-url="{{ url_for('move', item_id=item.id) }}" type="button">Move</button>
+          <button class="delete-button" data-delete-url="{{ url_for('delete', item_id=item.id) }}" type="button">Delete</button>
+          {% endif %}
+        </div>
+      </article>
+      {% endfor %}
+    </section>
+
+    <section id="emptyState" class="empty-state" {% if items %}hidden{% endif %}>
+      <h2>This folder is empty</h2>
+      <p>Upload a file or create a new folder here.</p>
+    </section>
+  </main>
+
+  <dialog id="moveDialog" class="modal">
+    <form method="dialog">
+      <h2>Move item</h2>
+      <select id="moveTarget">
+        <option value="">Home</option>
+        {% for folder in folders %}
+        <option value="{{ folder.id }}">{{ folder.name }}</option>
+        {% endfor %}
+      </select>
+      <div class="modal-actions">
+        <button class="secondary-button" value="cancel">Cancel</button>
+        <button id="confirmMoveButton" class="upload-button" value="default">Move</button>
+      </div>
+    </form>
+  </dialog>
+
+  <template id="itemCardTemplate">
+    <article class="file-card">
+      <div class="file-icon"></div>
+      <div class="file-details">
+        <h2></h2>
+        <p class="owner-line"></p>
+        <p class="meta-line"></p>
+      </div>
+      <div class="file-actions">
+        <a class="download-button">Download</a>
+        <button class="secondary-button rename-button" type="button">Rename</button>
+        <button class="secondary-button move-button" type="button">Move</button>
+        <button class="delete-button" type="button">Delete</button>
+      </div>
+    </article>
+  </template>
+
+  <script src="{{ url_for('static', filename='script.js') }}"></script>
+</body>
+</html>

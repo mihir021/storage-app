@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+uploads/
+service-account.json
+*.credentials.json
+credentials.json
+oauth-client.json
+token.json
+app.log
+*.lock

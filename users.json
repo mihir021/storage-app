@@ -1,0 +1,18 @@
+[
+  {
+    "username": "mihir",
+    "password_hash": "$2b$12$jktgbTV7Af64E3ZxOLLNXuPC4E8QCmdBdMN4IY/oxyu91JFVNeNDG"
+  },
+  {
+    "username": "friend1",
+    "password_hash": "$2b$12$AOgmW.9n5Qoypvc9ouKmMuiDpiAeoWXlb5TfB56YQyxDrwv22rebq"
+  },
+  {
+    "username": "friend2",
+    "password_hash": "$2b$12$EsWicAwVxoicVZJj1XdcNenWM5cacpS7qua5KJUcduKdJW/R7NriW"
+  },
+  {
+    "username": "friend3",
+    "password_hash": "$2b$12$H/zEVfl3n6Wd.l2vXEFIPemzt8omtqdmdIXRJxN4iK2i.BLuOXfke"
+  }
+]
