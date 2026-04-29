@@ -20,16 +20,38 @@ GOOGLE_OAUTH_CLIENT_FILE = os.environ.get("GOOGLE_OAUTH_CLIENT_FILE")
 GOOGLE_OAUTH_TOKEN_FILE = os.environ.get("GOOGLE_OAUTH_TOKEN_FILE", str(BASE_DIR / "token.json"))
 GOOGLE_USE_SERVICE_ACCOUNT = os.environ.get("GOOGLE_USE_SERVICE_ACCOUNT", "").lower() == "true"
 
+# JSON string fallbacks for production environments (like Render/Heroku)
+GOOGLE_SERVICE_ACCOUNT_JSON = os.environ.get("GOOGLE_SERVICE_ACCOUNT_JSON")
+GOOGLE_OAUTH_TOKEN_JSON = os.environ.get("GOOGLE_OAUTH_TOKEN_JSON")
+GOOGLE_OAUTH_CLIENT_JSON = os.environ.get("GOOGLE_OAUTH_CLIENT_JSON")
+
 
 def google_drive_enabled():
     """Return whether Google Drive storage is configured."""
-    has_oauth = bool(GOOGLE_OAUTH_CLIENT_FILE and Path(GOOGLE_OAUTH_TOKEN_FILE).exists())
-    has_service_account = bool(GOOGLE_USE_SERVICE_ACCOUNT and GOOGLE_SERVICE_ACCOUNT_FILE)
+    has_oauth_file = bool(GOOGLE_OAUTH_CLIENT_FILE and Path(GOOGLE_OAUTH_TOKEN_FILE).exists())
+    has_oauth_json = bool(GOOGLE_OAUTH_CLIENT_JSON and GOOGLE_OAUTH_TOKEN_JSON)
+    has_oauth = has_oauth_file or has_oauth_json
+    
+    has_service_account = bool(GOOGLE_USE_SERVICE_ACCOUNT and (GOOGLE_SERVICE_ACCOUNT_FILE or GOOGLE_SERVICE_ACCOUNT_JSON))
     return bool(DRIVE_ROOT_FOLDER_ID and (has_oauth or has_service_account))
 
 
 def drive_service():
     """Build an authenticated Google Drive API client."""
+    import json
+    
+    # Try OAuth JSON First
+    if GOOGLE_OAUTH_CLIENT_JSON and GOOGLE_OAUTH_TOKEN_JSON:
+        token_info = json.loads(GOOGLE_OAUTH_TOKEN_JSON)
+        client_info = json.loads(GOOGLE_OAUTH_CLIENT_JSON)
+        # Assuming credentials can be loaded from info
+        credentials = Credentials.from_authorized_user_info(token_info, DRIVE_SCOPES)
+        if credentials.expired and credentials.refresh_token:
+            credentials.refresh(GoogleAuthRequest())
+            # For JSON approach we can't save it back easily, but auth will succeed if refresh is valid
+        return build("drive", "v3", credentials=credentials, cache_discovery=False)
+        
+    # Standard OAuth File Fallback
     if GOOGLE_OAUTH_CLIENT_FILE and Path(GOOGLE_OAUTH_TOKEN_FILE).exists():
         credentials = Credentials.from_authorized_user_file(GOOGLE_OAUTH_TOKEN_FILE, DRIVE_SCOPES)
         if credentials.expired and credentials.refresh_token:
@@ -40,6 +62,16 @@ def drive_service():
     if not GOOGLE_USE_SERVICE_ACCOUNT:
         raise RuntimeError("Google Drive OAuth is not configured. Run setup_google_oauth.py first.")
 
+    # Try Service Account JSON
+    if GOOGLE_SERVICE_ACCOUNT_JSON:
+        sa_info = json.loads(GOOGLE_SERVICE_ACCOUNT_JSON)
+        credentials = service_account.Credentials.from_service_account_info(
+            sa_info,
+            scopes=DRIVE_SCOPES,
+        )
+        return build("drive", "v3", credentials=credentials, cache_discovery=False)
+
+    # Try Service Account File
     credentials = service_account.Credentials.from_service_account_file(
         GOOGLE_SERVICE_ACCOUNT_FILE,
         scopes=DRIVE_SCOPES,
