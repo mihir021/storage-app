@@ -9,3 +9,5 @@ oauth-client.json
 token.json
 app.log
 *.lock
+files.json
+users.json
