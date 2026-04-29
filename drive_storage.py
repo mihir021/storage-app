@@ -56,7 +56,12 @@ def drive_service():
         credentials = Credentials.from_authorized_user_file(GOOGLE_OAUTH_TOKEN_FILE, DRIVE_SCOPES)
         if credentials.expired and credentials.refresh_token:
             credentials.refresh(GoogleAuthRequest())
-            Path(GOOGLE_OAUTH_TOKEN_FILE).write_text(credentials.to_json(), encoding="utf-8")
+            try:
+                Path(GOOGLE_OAUTH_TOKEN_FILE).write_text(credentials.to_json(), encoding="utf-8")
+            except OSError:
+                # Secret-file mounts on hosts like Render are read-only. The refreshed
+                # credentials are still valid in memory for this request.
+                pass
         return build("drive", "v3", credentials=credentials, cache_discovery=False)
 
     if not GOOGLE_USE_SERVICE_ACCOUNT:
